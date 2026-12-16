@@ -83,34 +83,6 @@ def laplace2d(array, voxelsize):
     return(grad_xx + grad_yy)
 
 
-def h_squared(geom, voxelsize):
-    """
-    Parameters
-    ----------
-    geom : numpy.ndarray
-        3d domain of the porous material.
-        Zero -> indicates fluid voxel.
-        One  -> indictaes solid voxel.
-    voxelsize : float [ m ]
-        Voxelsize of the domain.
-
-    Returns
-    -------
-    h_sqared : np.ndarray
-        h(x)**2
-    
-    """
-
-    h_vox = geom.shape[0]
-    h = np.zeros((geom.shape[1], geom.shape[2]), dtype = np.float64)
-    for j in range(geom.shape[1]):
-        for k in range(geom.shape[2]):
-            h[j, k] = np.count_nonzero(geom[:, j, k]==0)/geom.shape[0]
-
-    h = np.multiply(voxelsize * h_vox, h)
-    return np.multiply(h, h)
-
-
 def smooth_factor_map(a, sigma):
     """
     

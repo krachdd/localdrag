@@ -46,11 +46,6 @@ ld.write_maps.write2pgm(outpath, fn, 'hx', h_map_scaled)
 ```
 
 
-### Convert 3D data to 2D 
-
-Use `hmap_from_3d.py` to create a `hmap*.pgm` file from 3D geometry. For all further details see section *From 2D image data*.
-
-
 ## Parameters
 ```bash
 # Relevant parameters 
@@ -98,12 +93,6 @@ lambda1 : numpy ndarray
 lambda2 : numpy ndarray
     2d map containing factors to use in DUMUX simulator
     in perpendicular direction 
-
-
-geom : numpy.ndarray
-    3d domain of the porous material.
-    Zero -> indicates fluid voxel.
-    One  -> indictaes solid voxel.
 
 h_map_scaled :numpy ndarray
     2d, height of geometry

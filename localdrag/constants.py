@@ -36,6 +36,11 @@ import os
 # Factor used in Dumux based on theoretical derivation
 DUMUX_PREFACTOR = 12.0
 
+# Gradients with a magnitude below this threshold are treated as exactly
+# zero. Physical nonzero height gradients are O(0.1) and larger, while
+# floating point noise from the difference stencils is O(1e-15).
+GRAD_EPS = 1e-9
+
 # Reynolds number in Stokes Simulations
 STOKES_Re = 0.01
 

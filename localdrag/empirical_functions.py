@@ -48,10 +48,18 @@ def lambda_wh(ratio, solver):
 
     """
     
+    # exponent above which the correction term vanishes numerically;
+    # avoids overflow warnings in np.exp without changing any value
+    MAX_EXPONENT = 700.
+
     if solver == 'stokes' or solver == 'brinkman':
+        if 2.*1.36*ratio > MAX_EXPONENT:
+            return 12.
         return 12. + np.divide(16., (np.exp(2.*1.36*ratio) - 1.), out=np.zeros_like(16.), where=(np.exp(2.*1.36*ratio) - 1)!=0)
 
     elif solver == 'analytical_brinkman':
+        if 2.*13.02429246*ratio > MAX_EXPONENT:
+            return 12.
         return 12. + np.divide(13.82642817, (np.exp(2.*13.02429246*ratio) - 1.), out=np.zeros_like(13.82642817), where=(np.exp(2.*13.02429246*ratio) - 1)!=0)
     elif solver == 'height_averaged':
         return 1.
@@ -78,10 +86,10 @@ def lambda_gi(gradient, solver):
     elif solver == 'analytical_brinkman':
         if gradient == 0.0:
             return 12.0
-        elif gradient >= 8:
-            return 12.0
         else:
-            return 1.60265829 * gradient + 10.01907011
+            # beyond the fit range the linear relation is clamped at its
+            # value for gradient = 8 to keep the prefactor continuous
+            return 1.60265829 * min(gradient, 8.0) + 10.01907011
         # return 10.0951389 * np.exp(-14.84259206*gradient) + 1.88066528
     elif solver == 'height_averaged':
         return 1.
@@ -103,7 +111,6 @@ def lambda_p(gradient):
     Float [ - ]
     
     """
-    if gradient == 0.0:
-        return 0.0
-    else:
-        return 1.14764447 * np.exp( -5.84167621 * gradient)
+    # continuous also at zero gradient; the pressure-correction fields
+    # are lambda_p * grad h, so flat regions still yield exactly zero
+    return 1.14764447 * np.exp( -5.84167621 * gradient)
