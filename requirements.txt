@@ -2,7 +2,4 @@ numpy
 matplotlib
 scipy
 opencv-python
-matplotlib
 pillow
-opencv-python
-fluidfoam

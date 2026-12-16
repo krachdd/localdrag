@@ -176,7 +176,7 @@ for file in all_files:
             ld.write_maps.write2txt(outpath, fn, 'lambdap1', lambdap1)
             ld.write_maps.write2txt(outpath, fn, 'lambdap2', lambdap2)
 
-        ld.write_maps.write2pgm(outpath, f'hx_{fn}', h_map_scaled)
+        ld.write_maps.write2pgm(outpath, f'hx_{fn}', h_map_scaled, height)
 
         if plotResults:
             fig, axs = plt.subplots(1, 5, figsize=(20, 4))

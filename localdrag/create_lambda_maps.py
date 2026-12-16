@@ -187,6 +187,12 @@ def gi(h_map01, voxelsize, height, smooth = False, sigma = 0.0, solver = 'stokes
     grad_main = ld.wrap_math.grad2d(h_map_scaled, 1)[1]/voxelsize
     grad_perp = ld.wrap_math.grad2d(h_map_scaled, 1)[0]/voxelsize
 
+    # Flat regions must yield an exact zero gradient: the empirical
+    # relations are discontinuous at zero, so floating point noise
+    # from the difference stencils would flip the returned branch.
+    grad_main[np.abs(grad_main) < ld.constants.GRAD_EPS] = 0.0
+    grad_perp[np.abs(grad_perp) < ld.constants.GRAD_EPS] = 0.0
+
     if smooth:
         grad_main = smooth_factor_map(grad_main, sigma)
         grad_perp = smooth_factor_map(grad_perp, sigma)
@@ -198,10 +204,6 @@ def gi(h_map01, voxelsize, height, smooth = False, sigma = 0.0, solver = 'stokes
     # Normalize factor maps
     lambda1 = np.divide(lambda1, ld.constants.DUMUX_PREFACTOR)
     lambda2 = np.divide(lambda2, ld.constants.DUMUX_PREFACTOR)
-
-    # Adjust for skew gradient computation
-    lambda1[:, 0] = lambda2[: ,1]
-    lambda2[0, :] = lambda2[1, :]
 
     return lambda1, lambda2
 
@@ -246,6 +248,12 @@ def p(h_map01, voxelsize, height, smooth = False, sigma = 0.0):
     grad_main = ld.wrap_math.grad2d(h_map_scaled, 1)[1]/voxelsize
     grad_perp = ld.wrap_math.grad2d(h_map_scaled, 1)[0]/voxelsize
 
+    # Flat regions must yield an exact zero gradient: the empirical
+    # relations are discontinuous at zero, so floating point noise
+    # from the difference stencils would flip the returned branch.
+    grad_main[np.abs(grad_main) < ld.constants.GRAD_EPS] = 0.0
+    grad_perp[np.abs(grad_perp) < ld.constants.GRAD_EPS] = 0.0
+
     if smooth:
         grad_main = smooth_factor_map(grad_main, sigma)
         grad_perp = smooth_factor_map(grad_perp, sigma)
@@ -257,10 +265,6 @@ def p(h_map01, voxelsize, height, smooth = False, sigma = 0.0):
     # Normalize factor maps
     lambda1 = np.divide(lambda1, ld.constants.DUMUX_PREFACTOR)
     lambda2 = np.divide(lambda2, ld.constants.DUMUX_PREFACTOR)
-
-    # Adjust for skew gradient computation
-    lambda1[:, 0] = lambda2[: ,1]
-    lambda2[0, :] = lambda2[1, :]
 
     return (lambda1 - lambda2) * grad_main, (lambda1 - lambda2) * grad_perp
 
@@ -343,13 +347,20 @@ def total(h_map01, voxelsize, height, channelwidth, solidframe, smooth, sigma, c
         lambda1_total = lambda1_wh * lambda1_gi
         lambda2_total = lambda2_wh * lambda2_gi
     elif solver == 'analytical_brinkman':
+        # Only the diagonal entries of the F tensor enter the scalar
+        # per-direction prefactors. The signed off-diagonal product
+        # grad_perp * grad_main is odd under mirror reflections, so adding
+        # it here would make the prefactor maps of a mirror-symmetric
+        # geometry asymmetric; its contributions cancel in the volume
+        # integral and cannot be represented by a diagonal prefactor.
         Fgrad11_h1, Fgrad12_h1, Fgrad21_h1, Fgrad22_h1 = ld.maps_and_distances.Fgrad_map(h_map_scaled, voxelsize, height)
-        lambda1_total = 0.5 * lambda1_wh * ( 1.0 + ( lambda1_gi * Fgrad11_h1 + lambda2_gi * Fgrad12_h1 ))
-        lambda2_total = 0.5 * lambda2_wh * ( 1.0 + ( lambda1_gi * Fgrad21_h1 + lambda2_gi * Fgrad22_h1 ))
+        lambda1_total = 0.5 * lambda1_wh * ( 1.0 + lambda1_gi * Fgrad11_h1 )
+        lambda2_total = 0.5 * lambda2_wh * ( 1.0 + lambda2_gi * Fgrad22_h1 )
     elif solver == 'height_averaged':
+        # Diagonal entries only, see comment for analytical_brinkman.
         Fgrad11_h1, Fgrad12_h1, Fgrad21_h1, Fgrad22_h1 = ld.maps_and_distances.Fgrad_map(h_map_scaled, voxelsize, height)
-        lambda1_total = (Fgrad11_h1 + Fgrad12_h1 + 1.) * 0.5
-        lambda2_total = (Fgrad21_h1 + Fgrad22_h1 + 1.) * 0.5
+        lambda1_total = (Fgrad11_h1 + 1.) * 0.5
+        lambda2_total = (Fgrad22_h1 + 1.) * 0.5
 
         # if pressure_correction:
         #     raise ValueError('Pressure Correction must not be set if height height_averaged is used!')

@@ -30,125 +30,9 @@ THE SOFTWARE.
 import numpy as np
 import os, cv2, vtk
 from PIL import Image
-from pyevtk.hl import pointsToVTK as ptovtk
 from vtk.util import numpy_support as VN
 
 ###--------------------------------------------------------------------------------
-
-def sanity_check(filename, size, vsize):
-    """
-    
-    Parameters
-    ----------
-    filename : string
-        Path to file (.raw).
-    size : [int, int, int]
-        Size of the domain. 
-    voxelsize : float [ m ]
-        Voxelsize of the domain.
-
-    Returns
-    -------
-    Nothing.
-    
-    """
-    
-    if not os.path.isfile(filename):
-        raise ValueError(f'File {filename} does not exist!')
-    
-    if size[0] <= 0 or size[1] <= 0 or size[2] <= 0:
-        raise ValueError('Work with Positive Numbers for VoxelCount Only')
-        
-    if vsize <= 0:
-        raise ValueError('Work with Positive Numbers for VoxelSize Only')
-    
-    
-
-
-def read_3d_rawfile(filename, size, voxelsize, reshaped = True, dtype = np.uint8, order = 'F'):
-    """
-    
-    Parameters
-    ----------
-    filename : string
-        Path to file (.raw).
-    size : [int, int, int]
-        Size of the domain. 
-    voxelsize : float
-        Voxelsize of the domain.
-    reshaped : bool, optional
-        Return the domain array reshaped with to size or not. 
-        The default is True.
-    dtype : numpy datatype, optional
-        Datatype of input. 
-        The default is np.uint8.
-        Use np.float64 for pressure and velocity files from 
-        Stokes Solver simulations.
-    order : string, optional
-        Byte order of file in storage. 
-        The default is 'F'.
-
-    Returns
-    -------
-    array : numpy.ndarray
-        Raw geometry.
-    
-    """
-    
-    sanity_check(filename, size, voxelsize)
-    xsize, ysize, zsize = int(size[0]), int(size[1]), int(size[2])
-    voxelsize = float(voxelsize)
-    
-    count = xsize * ysize * zsize
-    
-    rawfile = open(filename,'rb')
-    
-    array = np.fromfile(rawfile, dtype=dtype, count=count)
-    
-    if reshaped:
-        array = np.reshape(array, (xsize, ysize, zsize), order = order)
-    else:
-        print(f'Data is not reshaped to 3D, size: {array.shape}')
-
-    return array
-
-
-def remove_frame(array, axis = 0):
-    """
-    
-    Parameters
-    ----------
-    filename : numpy.ndarray
-        Raw geometry.
-    axis : int
-        Direction in which frame should be removed.
-
-    Returns
-    -------
-    array : numpy.ndarray
-        Raw geometry without solid frame.
-    array.shape : list [int, int, int]
-        Size of array after removing frame. 
-    
-    """
-    if array.ndim == 2:
-        if axis == 0:
-            array = array[2:array.shape[0]-2, :] 
-        if axis ==  1:
-            array = array[:, 2:array.shape[1]-2]
-
-    elif array.ndim == 3:
-        if axis == 0:
-            array = array[2:array.shape[0]-2, :, :] 
-        if axis == 1:
-            array = array[:, 2:array.shape[1]-2, :]
-        if axis == 2:
-            array = array[:, :, 2:array.shape[2]-2]
-
-    else:
-        raise ValueError(f'Dimension of input array {array.ndim} incorrect.')
-            
-    return array, array.shape
 
 def getNumVoxelFromName(fn):
     """
@@ -212,9 +96,33 @@ def getVoxelSizeFromName(fn):
     return float(fn2[0])
 
 
+def pgm_maxval(filename):
+    """
+
+    Parameters
+    ----------
+    filename : *.pgm file
+
+    Returns
+    -------
+    maxval : int
+        Maximum gray value declared in the pgm header.
+
+    """
+    with open(filename, 'rb') as f:
+        fields = []
+        while len(fields) < 4:
+            line = f.readline()
+            if not line:
+                raise ValueError(f'Invalid pgm header in {filename}')
+            fields.extend(line.split(b'#')[0].split())
+
+    return int(fields[3])
+
+
 def read_pgm(filename):
     """
-    
+
     Parameters
     ----------
     filename : *.pgm file
@@ -225,12 +133,13 @@ def read_pgm(filename):
     array : numpy.ndarray
         2d-Raw geometry without solid frame.
     array.shape : list [int, int]
-        Size of array after removing frame. 
-    
+        Size of array after removing frame.
+
     """
-    # array = cv2.imread(filename, cv2.IMREAD_UNCHANGED) ??
-    array = cv2.imread(filename, cv2.IMREAD_GRAYSCALE)
-    array = array/255 
+    # normalize by the maxval declared in the header, not a fixed 255
+    maxval = pgm_maxval(filename)
+    array = cv2.imread(filename, cv2.IMREAD_UNCHANGED)
+    array = array/maxval
 
     return array, array.shape
 

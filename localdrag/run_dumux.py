@@ -89,8 +89,11 @@ def update_input_parameter_file(folder, myfilestr, md):
     _array, cellsize  = ld.wrap_import.read_pgm(f'{folder}/{hx_file}')
     cells_x   = str( cellsize[1] )
     cells_y   = str( cellsize[0] )
-    size_x    = str(round( cellsize[1] * float( md['voxelsize'] ), 6 ) ) # main pressure gradient direction
-    size_y    = str(round( cellsize[0] * float( md['voxelsize'] ), 6 ) ) # perp direction
+    # full precision instead of rounding: rounding to 6 decimal places
+    # truncates domain sizes to whole micrometers
+    size_x    = f"{cellsize[1] * float( md['voxelsize_x'] ):.12g}" # main pressure gradient direction
+    size_y    = f"{cellsize[0] * float( md['voxelsize_y'] ):.12g}" # perp direction
+
 
     if md['gov_equation'] == "brinkman":
         gov_eq = "true"
@@ -103,33 +106,42 @@ def update_input_parameter_file(folder, myfilestr, md):
         p_correction = "true"
     else:
         p_correction = "false"
-                
-    text_to_search_list = [ 
-                            '<geomFile>', 
-                            '<name>', 
-                            '<domainSizeX>', '<domainSizeY>', 
+
+    # compute the drag prefactors from the height map inside the solver
+    # instead of reading lambda files (md.get for backwards compatibility)
+    if md.get('height_averaged', False):
+        h_averaged = "true"
+    else:
+        h_averaged = "false"
+
+    text_to_search_list = [
+                            '<geomFile>',
+                            '<name>',
+                            '<domainSizeX>', '<domainSizeY>',
                             '<cellsX>', '<cellsY>',
                             '<PreFactorDragFileX>', '<PreFactorDragFileY>',
                             '<PreFactorDragPressureFileX>', '<PreFactorDragPressureFileY>',
-                            '<WriteVtuData>', 
-                            '<height>', 
+                            '<WriteVtuData>',
+                            '<height>',
                             '<deltaP>',
                             '<govEquation>',
-                            '<addPressureLambda>'
+                            '<addPressureLambda>',
+                            '<heightAveragedDrag>'
                           ]
-    
-    params              = [ 
-                            hx_file, 
-                            myfilestr, 
-                            size_x, size_y, 
-                            cells_x, cells_y, 
+
+    params              = [
+                            hx_file,
+                            myfilestr,
+                            size_x, size_y,
+                            cells_x, cells_y,
                             lambda1_file, lambda2_file,
                             lambdap1_file, lambdap2_file,
                             str( md['vtuOutput'] ),
-                            str( md['height'] ), 
+                            str( md['height'] ),
                             str( md['pressure'] ),
                             gov_eq,
-                            p_correction
+                            p_correction,
+                            h_averaged
                           ]
     
     # print(f'Params: {params}')
